@@ -4,7 +4,7 @@ A no-dependency Paper plugin that spawns Carpet-style **fake players** using ref
 NMS/`ServerPlayer` access, plus a small set of Carpet-inspired rules. Everything lives under
 a single `/rug` command hub and an in-game chest GUI.
 
-- **Version:** `v0.2.13-nms-alpha14`
+- **Version:** `v0.2.14-nms-alpha15`
 - **Target:** Paper `26.1.x` (built/tested on `26.1.2`), Java `25+`
 - **Runtime dependencies:** none. The Paper API is only a `provided` Maven dependency.
 - **No** CommandAPI, ProtocolLib, Citizens, or packet libraries are used.
@@ -36,14 +36,14 @@ CI builds the same way on GitHub Actions (`.github/workflows/build.yml`) using T
 
 Releases are automated by `.github/workflows/release.yml`:
 
-1. Push a version tag like `v0.2.13-nms-alpha14` (tags matching `v*`).
+1. Push a version tag like `v0.2.14-nms-alpha15` (tags matching `v*`).
 2. GitHub Actions builds the plugin and attaches the jar (named `Rug-<tag>.jar`,
-   e.g. `Rug-v0.2.13-nms-alpha14.jar`) to a GitHub Release for that tag automatically.
+   e.g. `Rug-v0.2.14-nms-alpha15.jar`) to a GitHub Release for that tag automatically.
 3. Tags containing `alpha`, `beta`, or `rc` are published as **prereleases**; any other `v*` tag is a full release.
 
 ```bash
-git tag v0.2.13-nms-alpha14
-git push origin v0.2.13-nms-alpha14
+git tag v0.2.14-nms-alpha15
+git push origin v0.2.14-nms-alpha15
 ```
 
 The workflow uses the built-in `GITHUB_TOKEN` and the official `gh release create`, so no third-party
@@ -82,12 +82,20 @@ Unknown actions show help and **never** spawn anything.
 | `/rug player <name> status` | Show backend / skin / tracking info |
 | `/rug player <name> inventory` | Open an editor for its main inventory, hotbar, armor, and off-hand (no item duplication) |
 | `/rug player <name> skin <skinName>` | Re-spawn it in place with a new skin |
-| `/rug player <name> tp` | Move it to you |
+| `/rug player <name> tp` / `teleport` | Teleport it to you (with a woosh effect) |
 | `/rug player removeall` | Remove all tracked fake players |
 | `/rug player purge` | Force-remove stuck fake players **and leftover dead bodies** |
 
 Spawn output is concise by default — one line per spawn. Set
 `/rug rule verboseMessages true` for extra backend/skin detail.
+
+Spawning a name that is already alive does **not** create a duplicate: Rug
+teleports the existing fake to you instead (`Moved <name> to you.`). Fake
+players also have simple physics now — they fall, land, take fall damage
+(armor and totems apply), and totems in either hand pop like vanilla. Death
+messages follow the vanilla wording for the actual cause (slain/smashed/
+shot/fell/…), and after the body is fully removed a single
+`<name> left the game` line follows.
 
 Example:
 
@@ -159,31 +167,46 @@ or the Rules GUI page. Highlights:
 
 ## Project structure
 
-A single-file plugin today; the package split into `command/`, `fakeplayer/`,
-`nms/`, `gui/`, `rules/`, `skin/`, and `util/` is planned for the next refactor.
+The old single mega-file is split into focused packages under
+`src/main/java/com/dawsoncodes/rug/`:
 
 ```text
-src/main/java/com/dawsoncodes/rug/Rug.java   ~4,300 lines
-src/main/resources/plugin.yml
-src/main/resources/config.yml
+Rug.java        plugin lifecycle: wires managers, commands, listeners, tasks
+command/        /rug parsing, validation, tab completion, help text
+fakeplayer/     registry, spawn/remove/kill/teleport, death lifecycle,
+                physics (gravity + knockback), pickup, equipment, tags
+nms/            all reflective NMS access: ServerPlayer spawner, removal,
+                packets, movement, reflection utilities
+gui/            chest GUI pages, the safe inventory editor, item builders
+rules/          rule definitions, descriptions, config persistence
+skin/           profile/texture lookup + cache, skin layers, head textures
+util/           text, names, items, sounds, scheduler helpers
 ```
 
 Approximate Java LOC:
 
-- `Rug.java`: ~4,300
-- Total Java LOC: ~4,300
+- `Rug.java`: ~150
+- `command/`: ~480
+- `fakeplayer/`: ~2,050
+- `nms/`: ~1,200
+- `gui/`: ~1,030
+- `rules/`: ~130
+- `skin/`: ~550
+- `util/`: ~380
+- Total Java LOC: ~5,970 (30 files)
 
 Refresh the count any time with:
 
 ```bash
-find src -name '*.java' -print0 | xargs -0 wc -l
+find src/main/java -name "*.java" -print0 | xargs -0 wc -l
 ```
 
 ## Known limitations
 
 - The NMS backend is reflective and alpha-quality; it can break on Paper/NMS updates.
-- Fake players are clientless, so movement (knockback, item pickup) is driven server-side
-  by Rug rather than by a real client, and may look slightly less smooth than a real player.
+- Fake players are clientless, so movement (knockback, gravity, item pickup) is simulated
+  server-side by Rug and synced to viewers with position packets; it can look slightly less
+  smooth than a real player.
 - Skin lookups can be rate-limited by Mojang (HTTP 429). Rug caches skins for the session,
   reuses the cache, and falls back to the default skin instead of spamming logs. Skin/rate-limit
   notices only appear when `verboseMessages` is on.
