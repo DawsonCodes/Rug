@@ -5,7 +5,7 @@
 
     <groupId>com.dawsoncodes</groupId>
     <artifactId>rug</artifactId>
-    <version>0.2.14-nms-alpha15</version>
+    <version>0.2.15-nms-alpha16</version>
     <packaging>jar</packaging>
 
     <name>Rug</name>
@@ -13,7 +13,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- Paper 26.1 and newer require Java 25, so we compile to release 25. -->
+        <!-- Paper 26.x requires Java 25. -->
         <maven.compiler.release>25</maven.compiler.release>
     </properties>
 
@@ -28,10 +28,9 @@
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <!-- Paper 26.1 dropped the old -R0.1-SNAPSHOT scheme. The new builds are
-                 published as 26.1.2.build.<n>-<channel>; this range resolves to the
-                 latest 26.1.2 build. -->
-            <version>[26.1.2.build,26.1.3.build)</version>
+            <!-- Paper builds are named <minecraft>.build.<n>-<channel>. Pinned so
+                 every build is reproducible; bump it together with api-version. -->
+            <version>26.3.build.278-stable</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>

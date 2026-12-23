@@ -1,43 +1,43 @@
 package com.dawsoncodes.rug.skin;
 
-import com.dawsoncodes.rug.util.Names;
 import com.dawsoncodes.rug.util.Text;
+import com.destroystokyo.paper.profile.ProfileProperty;
 
 /** One resolved (or failed) skin lookup: texture value/signature plus source info. */
 public final class SkinResult {
 
     public final String name;
     public final String source;
-    public final String value;
-    public final String signature;
     public final String error;
+    private final ProfileProperty property;
 
-    private SkinResult(String name, String source, String value, String signature, String error) {
-        this.name = Names.sanitize(name);
-        this.source = source == null ? "unknown" : source;
-        this.value = value;
-        this.signature = signature;
+    private SkinResult(String name, String source, ProfileProperty property, String error) {
+        this.name = name;
+        this.source = source;
+        this.property = property;
         this.error = error;
     }
 
-    public static SkinResult ok(String name, String source, String value, String signature) {
-        return new SkinResult(name, source, value, signature, null);
+    public static SkinResult ok(String name, String source, ProfileProperty property) {
+        return new SkinResult(name, source, property, null);
     }
 
     public static SkinResult fail(String name, String source, String error) {
-        return new SkinResult(name, source, null, null, error == null ? "unknown error" : error);
+        return new SkinResult(name, source, null, error);
     }
 
     public boolean hasTexture() {
-        return value != null && !value.isEmpty();
+        return property != null;
+    }
+
+    public ProfileProperty property() {
+        return property;
     }
 
     public String statusLine() {
         char c = Text.COLOR;
-        if (hasTexture()) {
-            return c + "aOK " + c + "7source=" + c + "e" + source + c + "7 valueChars=" + c + "e" + value.length()
-                    + c + "7 signed=" + c + "e" + (signature != null && !signature.isEmpty());
-        }
-        return c + "cFAILED " + c + "7source=" + c + "e" + source + c + "7 error=" + c + "c" + Text.safeText(error);
+        return hasTexture()
+                ? c + "afound " + c + "7(" + source + (property.isSigned() ? "" : ", unsigned") + ")"
+                : c + "cnot found " + c + "7(" + source + ": " + error + ")";
     }
 }

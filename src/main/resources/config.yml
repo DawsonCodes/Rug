@@ -1,16 +1,15 @@
 rules:
-  # auto = try real NMS ServerPlayer first, then fallback. nms = force real player. visual = safe armor stand/head fallback.
+  # auto = real clientless player, or the visual backend if this server version is
+  # not supported. nms = real player or nothing. visual = armor stand + hidden hitbox.
   playerBackend: auto
 
-  # false = clean, single-line spawn output (default). true = extra backend/skin
-  # detail in chat and a few expected-situation notes in the console.
+  # false = clean, single-line spawn output (default). true = extra backend detail.
   verboseMessages: false
 
   # Spawns the visible player-looking dummy. This is an armor stand wearing a player head.
   playerVisualEnabled: true
 
-  # Visual backend wears a player head. Rug tries the requested/resolved skin
-  # texture first, then the named owner, then a clean default head.
+  # Visual backend wears the requested skin's head. false = plain default head.
   playerHeadEnabled: true
 
   # Spawns a hidden damageable zombie hitbox so the dummy can be shot/hit and cleaned up.
@@ -26,7 +25,7 @@ rules:
   broadcastDeaths: true
   sendQuitMessage: true
 
-  # true = fake players keep their items on death (no drops).
+  # true = nothing drops; the items come back on that fake player's next spawn.
   # false = drop inventory/armor/offhand like a normal survival death (default).
   keepInventory: false
 
@@ -40,7 +39,6 @@ rules:
   # Sound on the visual-backend spawn (none by default). Same options as above.
   summonAlertSound: none
 
-
   # False = protect real online players from duplicate-name fake players.
   # True = allow risky Carpet-style duplicate name tests. Commands may get weird if a real player and fake player share one name.
   allowDuplicateOnlineNames: false
@@ -49,5 +47,6 @@ rules:
   # You can also use comma lists like cape,jacket,sleeves,pants,hat.
   skinLayers: all
 
-  # Extra fake-player knockback applied when you punch/hit them. 0 disables it.
+  # How hard hits push fake players, from 0 to 10. 0.55 = like a normal player,
+  # 1.1 = twice as hard, 0 = no knockback at all.
   punchKnockback: 0.55

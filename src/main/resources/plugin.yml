@@ -1,9 +1,9 @@
 name: Rug
 main: com.dawsoncodes.rug.Rug
-version: 0.2.14-nms-alpha15
+version: '${project.version}'
 author: DawsonCodes
-description: Paper Carpet-inspired no-dependency technical testing plugin with NMS fake-player alpha15. © DawsonCodes.
-api-version: '26.1'
+description: Paper Carpet-inspired no-dependency technical testing plugin with real fake players. © DawsonCodes.
+api-version: '26.3'
 commands:
   rug:
     description: Main Rug command hub.
@@ -11,13 +11,13 @@ commands:
     permission: rug.use
 permissions:
   rug.use:
-    description: Allows Rug commands.
+    description: Allows /rug, its help, and its menus.
     default: op
   rug.admin:
-    description: Allows Rug admin/config commands.
+    description: Allows changing rules and reloading the config.
     default: op
   rug.player:
-    description: Allows Rug fake-player commands.
+    description: Allows spawning, editing, and removing fake players.
     default: op
   rug.*:
     description: Allows every Rug command.
