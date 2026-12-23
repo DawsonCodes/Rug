@@ -1,8 +1,8 @@
 package com.dawsoncodes.rug.util;
 
+import org.bukkit.Location;
+
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -14,10 +14,6 @@ public final class Text {
     public static final String PREFIX = COLOR + "8[" + DISPLAY_NAME + COLOR + "8] " + COLOR + "7";
 
     private Text() {
-    }
-
-    public static String safeText(String raw) {
-        return raw == null ? "no message" : raw.replace('\n', ' ').replace('\r', ' ');
     }
 
     public static String rootMessage(Throwable throwable) {
@@ -46,25 +42,9 @@ public final class Text {
         return out;
     }
 
-    public static String join(String[] values, int start) {
-        StringBuilder out = new StringBuilder();
-        for (int i = start; i < values.length; i++) {
-            if (i > start) out.append(' ');
-            out.append(values[i]);
-        }
-        return out.toString();
-    }
-
-    public static List<String> unique(Collection<String> values) {
-        return new ArrayList<String>(new LinkedHashSet<String>(values));
-    }
-
-    public static String stripColor(String text) {
-        if (text == null) return null;
-        return text.replaceAll("(?i)" + COLOR + "[0-9A-FK-OR]", "");
-    }
-
-    public static String shortId(java.util.UUID uuid) {
-        return uuid == null ? "none" : uuid.toString().substring(0, 8);
+    /** A location as "world x, y, z" in whole blocks. */
+    public static String describe(Location at) {
+        return at == null ? "an unloaded chunk"
+                : at.getWorld().getName() + " " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ();
     }
 }

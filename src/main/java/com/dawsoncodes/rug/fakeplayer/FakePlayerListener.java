@@ -2,20 +2,23 @@ package com.dawsoncodes.rug.fakeplayer;
 
 import com.dawsoncodes.rug.Rug;
 import com.dawsoncodes.rug.util.Scheduler;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityCombustEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 
-/** Routes Bukkit events into the fake-player lifecycle/physics/inventory pieces. */
+/** Routes Bukkit events into the fake-player lifecycle/physics pieces. */
 public final class FakePlayerListener implements Listener {
 
     private final Rug plugin;
@@ -24,65 +27,77 @@ public final class FakePlayerListener implements Listener {
         this.plugin = plugin;
     }
 
-    /** Lethal-damage interceptor: the source of truth for fake-player death. */
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onFakeLethalDamage(EntityDamageEvent event) {
-        plugin.lifecycle().onLethalDamage(event);
+    /** Pending editor clicks must land before damage can turn into drops. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDamage(EntityDamageEvent event) {
+        FakePlayerHandle handle = plugin.registry().get(event.getEntity());
+        if (handle != null) plugin.editor().sync(handle);
     }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onKnockback(EntityKnockbackEvent event) {
+        FakePlayerHandle handle = plugin.registry().get(event.getEntity());
+        if (handle != null) plugin.physics().onKnockback(handle, event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        FakePlayerHandle handle = plugin.registry().get(event.getEntity());
+        if (handle != null) plugin.lifecycle().onDeath(handle, event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onQuit(PlayerQuitEvent event) {
+        FakePlayerHandle handle = plugin.registry().get(event.getPlayer());
+        if (handle != null) plugin.lifecycle().onQuit(handle, event);
+    }
+
+    /** Bots still earn advancements, but nobody wants to read about it. */
+    @EventHandler
+    public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        if (FakeTags.isFakePlayer(event.getPlayer())) event.message(null);
+    }
+
+    /** A real player always wins their own name back from a bot. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
+        String name = event.getName();
+        Scheduler.later(() -> {
+            FakePlayerHandle handle = plugin.registry().get(name);
+            if (handle != null && !plugin.rules().bool("allowDuplicateOnlineNames")) plugin.fakes().remove(handle, false);
+        }, 1L);
+    }
+
+    // --------------------------------------------------------- visual backend
 
     @EventHandler(ignoreCancelled = true)
-    public void onFakePlayerDamaged(EntityDamageByEntityEvent event) {
-        plugin.physics().onFakePlayerDamaged(event);
-    }
-
-    @EventHandler
-    public void onPlayerDeath(PlayerDeathEvent event) {
-        plugin.lifecycle().onVanillaDeath(event);
-    }
-
-    @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
-        plugin.lifecycle().onEntityDeath(event);
+        if (event.getEntity().getScoreboardTags().contains(FakeTags.HITBOX_TAG)) plugin.lifecycle().onHitboxDeath(event);
     }
 
     @EventHandler
-    public void onEntityBurn(EntityCombustEvent event) {
-        Entity entity = event.getEntity();
-        if (FakeTags.hasTag(entity, FakeTags.HITBOX_TAG) || FakeTags.hasTag(entity, FakeTags.VISUAL_TAG)) {
-            event.setCancelled(true);
-            try {
-                entity.setFireTicks(0);
-            } catch (Throwable ignored) {
-            }
-        }
+    public void onCombust(EntityCombustEvent event) {
+        if (FakeTags.isVisualPart(event.getEntity()) && plugin.rules().bool("hitboxFireProof")) event.setCancelled(true);
     }
 
+    /** The hidden hitbox must not turn into a drowned. */
     @EventHandler
-    public void onEntityPickup(EntityPickupItemEvent event) {
-        Entity entity = event.getEntity();
-        if (entity instanceof Player && FakeTags.isNmsFakeEntity(entity)) {
-            nudgePickup((Player) entity);
-        }
+    public void onTransform(EntityTransformEvent event) {
+        if (FakeTags.isVisualPart(event.getEntity())) event.setCancelled(true);
     }
 
+    /** The visual's head and clothes are not loot. */
     @EventHandler
-    public void onPlayerAttemptPickup(PlayerAttemptPickupItemEvent event) {
-        try {
-            Player player = event.getPlayer();
-            if (player != null && FakeTags.isNmsFakeEntity(player)) {
-                nudgePickup(player);
-            }
-        } catch (Throwable ignored) {
-        }
+    public void onArmorStand(PlayerArmorStandManipulateEvent event) {
+        if (FakeTags.isVisualPart(event.getRightClicked())) event.setCancelled(true);
     }
 
-    private void nudgePickup(final Player fake) {
-        Scheduler.later(new Runnable() {
-            @Override
-            public void run() {
-                plugin.fakeInventory().manuallyPickupNearbyItems(fake);
-                plugin.fakeInventory().refreshFakePlayerEquipment(fake);
-            }
-        }, 1L);
+    /** Clears visual pieces left behind by a crash as soon as their chunk loads. */
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (FakeTags.isVisualPart(entity) && !plugin.fakes().isTrackedPart(entity)) entity.remove();
+        }
     }
 }

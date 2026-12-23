@@ -14,20 +14,12 @@ public final class Scheduler {
         plugin = owner;
     }
 
+    /** Runs on the server thread after the delay; ignored once the plugin is disabled. */
     public static void later(Runnable runnable, long delayTicks) {
-        try {
-            plugin.getServer().getScheduler().runTaskLater(plugin, runnable, delayTicks);
-        } catch (Throwable ignored) {
-            if (delayTicks <= 0L) {
-                runnable.run();
-            }
-        }
+        if (plugin.isEnabled()) plugin.getServer().getScheduler().runTaskLater(plugin, runnable, delayTicks);
     }
 
     public static void timer(Runnable runnable, long delayTicks, long periodTicks) {
-        try {
-            plugin.getServer().getScheduler().runTaskTimer(plugin, runnable, delayTicks, periodTicks);
-        } catch (Throwable ignored) {
-        }
+        plugin.getServer().getScheduler().runTaskTimer(plugin, runnable, delayTicks, periodTicks);
     }
 }

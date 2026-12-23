@@ -5,21 +5,38 @@ import java.util.Locale;
 /** Parses the skinLayers rule ("all", "none", or a comma list) into the vanilla byte mask. */
 public final class SkinLayers {
 
+    private static final int ALL = 0x7F;
+
     private SkinLayers() {
     }
 
-    public static byte mask(String rawValue) {
-        String raw = (rawValue == null ? "all" : rawValue).toLowerCase(Locale.ROOT).replace(' ', '_');
-        if (raw.equals("all") || raw.equals("true") || raw.equals("on")) return (byte) 0x7F;
-        if (raw.equals("none") || raw.equals("false") || raw.equals("off")) return (byte) 0x00;
+    /** The mask for a stored rule value; anything unreadable shows every layer. */
+    public static byte mask(String value) {
+        int mask = parse(value);
+        return (byte) (mask < 0 ? ALL : mask);
+    }
+
+    /** Returns the mask, or -1 if the text contains an unknown layer name. */
+    public static int parse(String value) {
         int mask = 0;
-        if (raw.contains("cape")) mask |= 0x01;
-        if (raw.contains("jacket") || raw.contains("body") || raw.contains("coat")) mask |= 0x02;
-        if (raw.contains("left_sleeve") || raw.contains("leftsleeve") || raw.contains("sleeves") || raw.contains("arms")) mask |= 0x04;
-        if (raw.contains("right_sleeve") || raw.contains("rightsleeve") || raw.contains("sleeves") || raw.contains("arms")) mask |= 0x08;
-        if (raw.contains("left_pants") || raw.contains("leftpants") || raw.contains("pants") || raw.contains("legs")) mask |= 0x10;
-        if (raw.contains("right_pants") || raw.contains("rightpants") || raw.contains("pants") || raw.contains("legs")) mask |= 0x20;
-        if (raw.contains("hat") || raw.contains("head") || raw.contains("helmet")) mask |= 0x40;
-        return (byte) mask;
+        for (String part : value.toLowerCase(Locale.ROOT).split("[,\\s]+")) {
+            int layer = switch (part) {
+                case "all", "true", "on" -> ALL;
+                case "none", "false", "off" -> 0;
+                case "cape" -> 0x01;
+                case "jacket", "body", "coat" -> 0x02;
+                case "left_sleeve" -> 0x04;
+                case "right_sleeve" -> 0x08;
+                case "sleeves", "arms" -> 0x0C;
+                case "left_pants" -> 0x10;
+                case "right_pants" -> 0x20;
+                case "pants", "legs" -> 0x30;
+                case "hat", "head", "helmet" -> 0x40;
+                default -> -1;
+            };
+            if (layer < 0) return -1;
+            mask |= layer;
+        }
+        return mask;
     }
 }
